@@ -251,5 +251,15 @@ class BreatheTests(unittest.TestCase):
         self.assertIn('142', res.json['text'])
         self.assertIn('CAMS model estimate', res.json['text'])
 
+    def test_chat_prompt_enforces_air_quality_scope(self):
+        self.app.config['GEMINI_API_KEY'] = 'test-key'
+        refusal = {'candidates': [{'content': {'parts': [{'text': 'I only help with air quality, indoor air, and low-emission routines.'}]}}]}
+        with patch('app.requests.post', return_value=Mock(json=lambda: refusal, raise_for_status=lambda: None)) as post:
+            res = self.client.post('/api/chat', json={'message': 'write python code for prime number', 'aqi': 150, 'source': 'model'})
+        self.assertEqual(res.status_code, 200)
+        inst = post.call_args.kwargs['json']['system_instruction']['parts'][0]['text']
+        self.assertIn('SCOPE:', inst)
+        self.assertIn('off-topic', inst)
+
 if __name__ == '__main__':
     unittest.main()
