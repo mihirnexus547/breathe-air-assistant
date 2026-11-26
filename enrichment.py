@@ -54,8 +54,8 @@ def fetch_weather(lat, lon, timezone='auto'):
                 'latitude': lat,
                 'longitude': lon,
                 'current': 'temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation',
-                'hourly': 'precipitation,wind_speed_10m',
-                'forecast_days': 1,
+                'hourly': 'temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation',
+                'forecast_days': 2,
                 'timezone': timezone,
             },
             timeout=(4, 8),
@@ -83,9 +83,29 @@ def fetch_weather(lat, lon, timezone='auto'):
         rain_window = None
         hourly = data.get('hourly') or {}
         cur_time = str(cur.get('time', ''))[:13]
-        for t, p in zip(hourly.get('time', []), hourly.get('precipitation', [])):
-            if isinstance(t, str) and t[:13] >= cur_time and isinstance(p, (int, float)) and not isinstance(p, bool) and math.isfinite(p) and p >= 0.3:
+        h_times = hourly.get('time', [])
+        h_temps = hourly.get('temperature_2m', [])
+        h_hums = hourly.get('relative_humidity_2m', [])
+        h_winds = hourly.get('wind_speed_10m', [])
+        h_rains = hourly.get('precipitation', [])
+        hourly_points = []
+        for idx, t in enumerate(h_times):
+            if not isinstance(t, str) or t[:13] < cur_time:
+                continue
+            p_val = h_rains[idx] if isinstance(h_rains, list) and idx < len(h_rains) else None
+            if rain_window is None and isinstance(p_val, (int, float)) and not isinstance(p_val, bool) and math.isfinite(p_val) and p_val >= 0.3:
                 rain_window = t[11:16] if 'T' in t else t
+            w_val = h_winds[idx] if isinstance(h_winds, list) and idx < len(h_winds) else None
+            t_val = h_temps[idx] if isinstance(h_temps, list) and idx < len(h_temps) else None
+            rh_val = h_hums[idx] if isinstance(h_hums, list) and idx < len(h_hums) else None
+            hourly_points.append({
+                'time': t,
+                'temp_c': round(float(t_val)) if isinstance(t_val, (int, float)) and not isinstance(t_val, bool) and math.isfinite(t_val) else None,
+                'humidity': round(float(rh_val)) if isinstance(rh_val, (int, float)) and not isinstance(rh_val, bool) and math.isfinite(rh_val) else None,
+                'wind_kmh': round(float(w_val)) if isinstance(w_val, (int, float)) and not isinstance(w_val, bool) and math.isfinite(w_val) else None,
+                'rain_mm': round(float(p_val), 1) if isinstance(p_val, (int, float)) and not isinstance(p_val, bool) and math.isfinite(p_val) else 0.0,
+            })
+            if len(hourly_points) >= 24:
                 break
         if dispersion == 'stagnant':
             summary = f'Calm winds ({wind_kmh} km/h {wind_dir}) can trap particles near ground level.'
@@ -104,6 +124,7 @@ def fetch_weather(lat, lon, timezone='auto'):
             'dispersion': dispersion,
             'rain_window': rain_window,
             'summary': summary.strip(),
+            'hourly': hourly_points,
         }
     except (requests.RequestException, ValueError, TypeError, KeyError):
         return None

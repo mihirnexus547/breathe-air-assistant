@@ -363,7 +363,8 @@ def create_app(test_config=None):
                 response = requests.get('https://air-quality-api.open-meteo.com/v1/air-quality', params={
                     'latitude': lat, 'longitude': lon,
                     'current': 'us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,carbon_monoxide,dust',
-                    'hourly': 'us_aqi', 'timezone': timezone, 'forecast_days': forecast_days,
+                    'hourly': 'us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,carbon_monoxide,dust',
+                    'timezone': timezone, 'forecast_days': forecast_days,
                 }, timeout=(6, 12))
                 response.raise_for_status()
                 data = response.json()
@@ -374,8 +375,32 @@ def create_app(test_config=None):
                 if not isinstance(updated, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}', updated):
                     raise ValueError('Missing timestamp')
                 hourly = data.get('hourly', {})
-                points = [{'time': t, 'aqi': round(a)} for t, a in zip(hourly.get('time', []), hourly.get('us_aqi', []))
-                          if isinstance(t, str) and t >= updated[:13] + ':00' and isinstance(a, (int, float)) and not isinstance(a, bool) and math.isfinite(a) and a >= 0][:24]
+                h_times = hourly.get('time', [])
+                h_aqi = hourly.get('us_aqi', [])
+                h_series = {
+                    'pm2_5': hourly.get('pm2_5', []),
+                    'pm10': hourly.get('pm10', []),
+                    'no2': hourly.get('nitrogen_dioxide', []),
+                    'o3': hourly.get('ozone', []),
+                    'co': hourly.get('carbon_monoxide', []),
+                    'dust': hourly.get('dust', []),
+                }
+                points = []
+                for idx, (t, a) in enumerate(zip(h_times, h_aqi)):
+                    if not (isinstance(t, str) and t >= updated[:13] + ':00' and isinstance(a, (int, float)) and not isinstance(a, bool) and math.isfinite(a) and a >= 0):
+                        continue
+                    pt = {'time': t, 'aqi': round(a)}
+                    for name, arr in h_series.items():
+                        if isinstance(arr, list) and idx < len(arr):
+                            val = arr[idx]
+                            if not isinstance(val, bool) and isinstance(val, (int, float)) and math.isfinite(val) and val >= 0:
+                                pt[name] = round(val)
+                    ind = india_aqi_from_pollutants(pt.get('pm2_5'), pt.get('pm10'))
+                    if ind:
+                        pt['india_aqi'] = ind['aqi']
+                    points.append(pt)
+                    if len(points) >= 24:
+                        break
                 pollutants = {
                     'pm2_5': round(current['pm2_5']),
                     'pm10': _optional_metric(current, 'pm10'),

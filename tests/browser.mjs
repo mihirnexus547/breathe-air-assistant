@@ -99,6 +99,11 @@ try {
  await page.getByRole('button',{name:'Switch language'}).click();
  await page.getByRole('heading',{name:'Small steps. Cleaner days.'}).waitFor();
  await page.locator('.route-card').waitFor();
+ await page.locator('#hourly-attributes').waitFor();
+ assert.equal(await page.locator('.metric-graph-card').count(),12);
+ await page.locator('#hourly-attributes').getByRole('button',{name:'Weather'}).click();
+ assert.equal(await page.locator('.metric-graph-card').count(),4);
+ await page.locator('#hourly-attributes').getByRole('button',{name:'All (12)'}).click();
  await page.locator('#attribute-guide').waitFor();
  await page.getByLabel('Filter displayed attributes').fill('CADR');
  assert.equal(await page.locator('.attribute-card').count(),1);

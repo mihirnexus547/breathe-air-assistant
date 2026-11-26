@@ -105,13 +105,25 @@ class BreatheTests(unittest.TestCase):
         self.assertEqual(india_aqi_from_pollutants(162, 220)['category'], 'Very poor')
         data = {
             'current': {'us_aqi': 170, 'pm2_5': 95, 'pm10': 140, 'nitrogen_dioxide': 32.4, 'ozone': 48.9, 'time': '2026-11-26T14:00'},
-            'hourly': {'time': ['2026-11-26T14:00', '2026-11-26T15:00'], 'us_aqi': [170, 120]},
+            'hourly': {
+                'time': ['2026-11-26T14:00', '2026-11-26T15:00'],
+                'us_aqi': [170, 120],
+                'pm2_5': [95.2, 60.1],
+                'pm10': [140.4, 90.0],
+                'nitrogen_dioxide': [32.4, 28.0],
+                'ozone': [48.9, 55.2],
+                'carbon_monoxide': [610.0, 500.0],
+                'dust': [18.2, 12.1],
+            },
         }
         with patch('app.requests.get', return_value=Mock(json=lambda: data, raise_for_status=lambda: None)):
             r = self.client.get('/api/air?city=delhi')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json['pollutants'], {'pm2_5': 95, 'pm10': 140, 'no2': 32, 'o3': 49, 'co': None, 'dust': None})
         self.assertEqual(r.json['india_aqi']['category'], 'Poor')
+        self.assertEqual(r.json['hours'][0]['pm2_5'], 95)
+        self.assertEqual(r.json['hours'][0]['no2'], 32)
+        self.assertEqual(r.json['hours'][0]['india_aqi'], 218)
 
     def test_forecast_summary_reaches_gemini_and_pwa_assets(self):
         summary = summarize_hours([

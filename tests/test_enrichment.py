@@ -27,6 +27,8 @@ class EnrichmentTests(unittest.TestCase):
             },
             'hourly': {
                 'time': ['2026-11-26T14:00', '2026-11-26T16:00'],
+                'temperature_2m': [18.4, 17.2],
+                'relative_humidity_2m': [69.2, 74.0],
                 'precipitation': [0.0, 0.8],
                 'wind_speed_10m': [4.1, 6.0],
             },
@@ -36,6 +38,8 @@ class EnrichmentTests(unittest.TestCase):
         self.assertEqual(w['dispersion'], 'stagnant')
         self.assertEqual(w['wind_dir'], 'NW')
         self.assertEqual(w['rain_window'], '16:00')
+        self.assertEqual(len(w['hourly']), 2)
+        self.assertEqual(w['hourly'][1]['rain_mm'], 0.8)
         self.assertIn('Calm winds', w['summary'])
 
     def test_fetch_weather_failure_returns_none(self):

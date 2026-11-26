@@ -16,9 +16,11 @@ export type Pollutants = { pm2_5?: number | null; pm10?: number | null; no2?: nu
 export type IndiaAqi = { aqi: number; category: string };
 export type Fingerprint = { kind: 'dust' | 'combustion' | 'ozone' | 'mixed'; label: string; hint: string };
 export type OutlookDay = { date: string; morning: number | null; afternoon: number | null; evening: number | null };
-export type WeatherInfo = { temp_c?: number | null; humidity?: number | null; wind_kmh: number; wind_dir: string; rain_mm: number; dispersion: 'stagnant' | 'moderate' | 'breezy'; rain_window?: string | null; summary: string };
+export type HourlyAirPoint = { time: string; aqi: number; india_aqi?: number; pm2_5?: number; pm10?: number; no2?: number; o3?: number; co?: number; dust?: number };
+export type HourlyWeatherPoint = { time: string; temp_c?: number | null; humidity?: number | null; wind_kmh?: number | null; rain_mm?: number | null };
+export type WeatherInfo = { temp_c?: number | null; humidity?: number | null; wind_kmh: number; wind_dir: string; rain_mm: number; dispersion: 'stagnant' | 'moderate' | 'breezy'; rain_window?: string | null; summary: string; hourly?: HourlyWeatherPoint[] };
 export type StationInfo = { status: 'ok' | 'none' | 'unconfigured' | 'unavailable'; name?: string; distance_km?: number | null; pm2_5?: number; us_aqi?: number; updated?: string; provider?: string };
-export type AirData = { aqi: number | null; pm: number | null; pollutants?: Pollutants; india_aqi?: IndiaAqi | null; fingerprint?: Fingerprint | null; outlook?: OutlookDay[]; weather?: WeatherInfo | null; station?: StationInfo | null; source: 'sample' | 'model' | 'unavailable'; timezone?:string; updated: string; hours: { time: string; aqi: number }[] };
+export type AirData = { aqi: number | null; pm: number | null; pollutants?: Pollutants; india_aqi?: IndiaAqi | null; fingerprint?: Fingerprint | null; outlook?: OutlookDay[]; weather?: WeatherInfo | null; station?: StationInfo | null; source: 'sample' | 'model' | 'unavailable'; timezone?:string; updated: string; hours: HourlyAirPoint[] };
 export type ComfortStatus = 'fine' | 'mild' | 'indoors';
 export type DayEntry = { ids: string[]; tripSaving: number; comfort?: ComfortStatus; aqi?: number | null };
 export type HistoryMap = Record<string, DayEntry>;
@@ -81,16 +83,37 @@ export function cleanestWindow(hours: { time: string; aqi: number }[]): { start:
 export function sampleAir(city: City): AirData {
   if(city.aqi === undefined || city.pm === undefined)return emptyAir();
   const value=city.aqi;
+  const pmBase=city.pm;
   const deltas = [15, 22, 18, 10, -8, -30, -48, -61, -56, -43, -28, -12];
+  const hours: HourlyAirPoint[] = Array.from({length: 24}, (_, i) => {
+    const aqi = Math.max(12, value + deltas[Math.floor(i / 2)]);
+    const ratio = aqi / Math.max(1, value);
+    const pm2_5 = Math.max(4, Math.round(pmBase * ratio));
+    const pm10 = Math.round(pm2_5 * 1.45);
+    const no2 = Math.max(8, Math.round(28 * (i >= 7 && i <= 10 || i >= 17 && i <= 21 ? 1.4 : 0.85)));
+    const o3 = Math.max(15, Math.round(i >= 11 && i <= 16 ? 115 : 45));
+    const co = Math.max(180, Math.round(pm2_5 * 6.5));
+    const dust = Math.max(5, Math.round(pm10 * 0.25));
+    const india_aqi = indiaAqiEstimate(pm2_5, pm10)?.aqi;
+    return { time: `${String(i).padStart(2, '0')}:00`, aqi, india_aqi, pm2_5, pm10, no2, o3, co, dust };
+  });
+  const weatherHourly: HourlyWeatherPoint[] = Array.from({length: 24}, (_, i) => ({
+    time: `${String(i).padStart(2, '0')}:00`,
+    temp_c: Math.round((value > 180 ? 15 : 20) + 7 * Math.sin(((i - 6) / 24) * Math.PI * 2)),
+    humidity: Math.min(92, Math.max(32, Math.round((value > 180 ? 64 : 52) - 14 * Math.sin(((i - 6) / 24) * Math.PI * 2)))),
+    wind_kmh: Math.max(3, Math.round((value > 180 ? 5 : 12) + (i >= 12 && i <= 17 ? 5 : 0))),
+    rain_mm: 0,
+  }));
   return {
     aqi: city.aqi,
     pm: city.pm,
-    pollutants: { pm2_5: city.pm },
-    india_aqi: indiaAqiEstimate(city.pm),
-    weather: value > 180 ? { temp_c: 18, humidity: 68, wind_kmh: 5, wind_dir: 'NW', rain_mm: 0, dispersion: 'stagnant', summary: 'Illustrative winter calm (5 km/h NW) trapping particles near ground level.' } : { temp_c: 22, humidity: 54, wind_kmh: 14, wind_dir: 'W', rain_mm: 0, dispersion: 'moderate', summary: 'Illustrative moderate breeze (14 km/h W) with partial dispersion.' },
+    pollutants: { pm2_5: city.pm, pm10: Math.round(pmBase * 1.45), no2: 28, o3: 72, co: Math.round(pmBase * 6.5), dust: Math.round(pmBase * 0.35) },
+    india_aqi: indiaAqiEstimate(city.pm, Math.round(pmBase * 1.45)),
+    fingerprint: value > 180 ? { kind: 'combustion', label: 'Fine combustion / traffic or biomass smoke prominent', hint: 'Prioritize indoor source removal, HEPA filtration, and snug N95 fit.' } : { kind: 'mixed', label: 'Mixed urban background sources', hint: 'Combine indoor smoke control with timing outdoor trips during lower-AQI hours.' },
+    weather: value > 180 ? { temp_c: 18, humidity: 68, wind_kmh: 5, wind_dir: 'NW', rain_mm: 0, dispersion: 'stagnant', summary: 'Illustrative winter calm (5 km/h NW) trapping particles near ground level.', hourly: weatherHourly } : { temp_c: 22, humidity: 54, wind_kmh: 14, wind_dir: 'W', rain_mm: 0, dispersion: 'moderate', summary: 'Illustrative moderate breeze (14 km/h W) with partial dispersion.', hourly: weatherHourly },
     source: 'sample',
     updated: 'Illustrative winter day',
-    hours: Array.from({length: 24}, (_, i) => ({ time: `${String(i).padStart(2, '0')}:00`, aqi: Math.max(12, value + deltas[Math.floor(i / 2)]) })),
+    hours,
   };
 }
 export type Action = { id: string; title: string; description: string; time: string; label: string; kind: 'travel' | 'home' | 'activity'; impact: string; saving: number };
