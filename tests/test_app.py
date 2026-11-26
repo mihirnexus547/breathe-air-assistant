@@ -222,5 +222,22 @@ class BreatheTests(unittest.TestCase):
         )
         self.assertEqual(bad.status_code, 403)
 
+    def test_chat_auto_fetches_live_air_when_unavailable(self):
+        self.app.config['ENABLE_CHAT_AIR_FALLBACK'] = True
+        live_air = {
+            'current': {'us_aqi': 142, 'pm2_5': 52, 'time': '2026-11-26T17:00'},
+            'hourly': {'time': ['2026-11-26T17:00', '2026-11-26T18:00'], 'us_aqi': [142, 130]},
+        }
+        with patch('app.requests.get', return_value=Mock(json=lambda: live_air, raise_for_status=lambda: None)):
+            res = self.client.post('/api/chat', json={
+                'message': 'Can my kids play outside?',
+                'location': {'name': 'New Delhi', 'latitude': 28.61, 'longitude': 77.21},
+                'aqi': None,
+                'source': 'unavailable',
+            })
+        self.assertEqual(res.status_code, 200)
+        self.assertIn('142', res.json['text'])
+        self.assertIn('CAMS model estimate', res.json['text'])
+
 if __name__ == '__main__':
     unittest.main()

@@ -114,7 +114,15 @@ export default function Home() {
       const deepLink=qLat&&qLon?normalizeLocation({latitude:Number(qLat),longitude:Number(qLon),name:qs.get('name')||'Shared location',state:qs.get('state')||'',country:'India'}):null;
       const savedLocation=normalizeLocation(JSON.parse(localStorage.getItem('breathe-location')||'null'));
       const legacy=cities.find(x=>x.id===localStorage.getItem('breathe-city'));
-      if(deepLink){setCity(deepLink);setAir(emptyAir());void refreshAir(deepLink);}else if(savedLocation){setCity(savedLocation);setAir(emptyAir());void refreshAir(savedLocation);}else if(legacy){setCity(legacy);setAir(sampleAir(legacy));}
+      if(deepLink){setCity(deepLink);setAir(emptyAir());void refreshAir(deepLink);}
+      else if(savedLocation){
+        const preset=cities.find(x=>x.id===savedLocation.id);
+        setCity(savedLocation);
+        setAir(preset?sampleAir(preset):emptyAir());
+        void refreshAir(savedLocation);
+      }
+      else if(legacy){setCity(legacy);setAir(sampleAir(legacy));void refreshAir(legacy);}
+      else{void refreshAir(cities[0]);}
       setSavedPlaces(normalizeSavedPlaces(JSON.parse(localStorage.getItem('breathe-saved-locations')||'[]')));
       const loadedHistory=normalizeHistory(JSON.parse(localStorage.getItem('breathe-history')||'{}'));
       const done=JSON.parse(localStorage.getItem('breathe-actions')||'null');
@@ -170,7 +178,20 @@ export default function Home() {
   function removeSavedPlace(id:string){setSavedPlaces(prev=>prev.filter(p=>p.id!==id));}
   async function refreshAir(selected:City=city){
     const epoch=++airEpoch.current;setLoading(true);setAirError('');
-    try{const params=new URLSearchParams({latitude:String(selected.latitude),longitude:String(selected.longitude)});const r=await fetch(`/api/air?${params}`,{signal:AbortSignal.timeout(20000)});const d=await r.json();if(!r.ok)throw new Error(d.error);if(epoch===airEpoch.current){setAir(d);if(typeof d.aqi==='number'&&d.aqi>150)setFilterState(f=>({...f,highSmogDays:f.highSmogDays+1}));}}
+    try{
+      const params=new URLSearchParams({latitude:String(selected.latitude),longitude:String(selected.longitude)});
+      let r:Response|null=null;
+      for(let attempt=0;attempt<2;attempt++){
+        try{
+          r=await fetch(`/api/air?${params}`,{signal:AbortSignal.timeout(20000)});
+          if(r.ok||r.status<500)break;
+        }catch(err){if(attempt===1)throw err;}
+      }
+      if(!r)throw new Error('Unable to update conditions.');
+      const d=await r.json();
+      if(!r.ok)throw new Error(d.error);
+      if(epoch===airEpoch.current){setAir(d);if(typeof d.aqi==='number'&&d.aqi>150)setFilterState(f=>({...f,highSmogDays:f.highSmogDays+1}));}
+    }
     catch(e){if(epoch===airEpoch.current)setAirError(e instanceof Error?e.message:'Unable to update conditions.');}
     finally{if(epoch===airEpoch.current)setLoading(false);}
   }

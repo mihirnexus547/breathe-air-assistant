@@ -27,7 +27,7 @@ try {
  assert.equal(await page.locator('.impact-stat>strong').textContent(),'1.20');
  await page.getByRole('button',{name:'Can my kids play outside today?'}).click();
  await page.locator('.chat-message.assistant').waitFor();
- assert.match(await page.locator('.chat-message.assistant').textContent(),/sample scenario|CAMS/);
+ assert.match(await page.locator('.chat-message.assistant').textContent(),/sample scenario|CAMS|model/i);
  await page.getByRole('button',{name:'Clear chat'}).click();
  assert.equal(await page.locator('.chat-message').count(),0);
  await page.getByRole('button',{name:'India NAQI'}).click();
