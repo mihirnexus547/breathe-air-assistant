@@ -28,7 +28,7 @@ Open http://127.0.0.1:5000. The app binds to loopback by default. Set `PORT` to 
 
 To enable AI chat mode, add your Gemini API key to this project's ignored `.env.local` or `.env` (or set it in the process environment). The server reads `GEMINI_API_KEY` from `.env.local`, `.env`, or its environment. **Never paste a key into source, browser code or chat.** Restart the Python server after configuration.
 
-`GEMINI_MODEL` defaults to `gemini-2.5-flash` and may be changed in the environment. `.env.example` documents variable names and contains no credentials. No key is included in this project.
+`GEMINI_MODEL` defaults to `gemini-3.5-flash-lite` and may be changed in the environment. `.env.example` documents variable names and contains no credentials. No key is included in this project.
 
 `GET /api/chat` reports `guide` or `ai` based on configuration. Missing keys and failed upstream calls use clearly labeled local-guide responses. A configured key does not by itself verify billing or model access. Provider failures never silently become AI-labeled responses.
 

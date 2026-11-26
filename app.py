@@ -37,6 +37,7 @@ CITIES = {
     'new-york': ('New York', 40.71, -74.01, 'America/New_York', 54),
 }
 EMERGENCY = re.compile(r'chest pain|can.?t breathe|cannot breathe|severe.*breath|blue lips', re.I)
+DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
 PM25_CPCB = [(0, 30, 0, 50), (30, 60, 51, 100), (60, 90, 101, 200), (90, 120, 201, 300), (120, 250, 301, 400), (250, 380, 401, 500)]
 PM10_CPCB = [(0, 50, 0, 50), (50, 100, 51, 100), (100, 250, 101, 200), (250, 350, 201, 300), (350, 430, 301, 400), (430, 510, 401, 500)]
@@ -243,13 +244,47 @@ def build_three_day_outlook(times, values, updated):
     return outlook
 
 
+def _gemini_generate(key, configured_model, instructions, contents):
+    """Call Gemini generateContent and return non-thought response text."""
+    model = str(configured_model or DEFAULT_GEMINI_MODEL).strip()
+    if not re.fullmatch(r'[A-Za-z0-9._-]+', model):
+        model = DEFAULT_GEMINI_MODEL
+    generation_config = {'maxOutputTokens': 650}
+    if '2.5-flash' in model:
+        generation_config['thinkingConfig'] = {'thinkingBudget': 0}
+    else:
+        generation_config['maxOutputTokens'] = 2048
+    response = requests.post(
+        f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+        headers={'x-goog-api-key': key, 'Content-Type': 'application/json'},
+        json={
+            'system_instruction': {'parts': [{'text': instructions}]},
+            'contents': contents,
+            'generationConfig': generation_config,
+        },
+        timeout=(5, 35),
+    )
+    response.raise_for_status()
+    data = response.json()
+    candidates = data.get('candidates', [])
+    content = candidates[0].get('content', {}) if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict) else {}
+    parts = content.get('parts', []) if isinstance(content, dict) else []
+    text = '\n'.join(
+        p['text'] for p in parts
+        if isinstance(p, dict) and not p.get('thought') and isinstance(p.get('text'), str)
+    )
+    if not text.strip():
+        raise ValueError('Empty model response')
+    return text
+
+
 def create_app(test_config=None):
     app = Flask(__name__)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     app.config.update(
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,
         GEMINI_API_KEY=os.getenv('GEMINI_API_KEY', ''),
-        GEMINI_MODEL=os.getenv('GEMINI_MODEL', 'gemini-2.5-flash'),
+        GEMINI_MODEL=os.getenv('GEMINI_MODEL', DEFAULT_GEMINI_MODEL),
         OPENAQ_API_KEY=os.getenv('OPENAQ_API_KEY', ''),
     )
     if test_config:
@@ -476,36 +511,8 @@ def create_app(test_config=None):
             if isinstance(m, dict) and m.get('role') in ('user', 'assistant') and isinstance(m.get('text'), str)
         ]
         contents.append({'role': 'user', 'parts': [{'text': message}]})
-        model = str(app.config.get('GEMINI_MODEL') or 'gemini-2.5-flash').strip()
-        if not re.fullmatch(r'[A-Za-z0-9._-]+', model):
-            model = 'gemini-2.5-flash'
-        generation_config = {'maxOutputTokens': 650}
-        if '2.5-flash' in model:
-            generation_config['thinkingConfig'] = {'thinkingBudget': 0}
-        else:
-            generation_config['maxOutputTokens'] = 2048
         try:
-            response = requests.post(
-                f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
-                headers={'x-goog-api-key': key, 'Content-Type': 'application/json'},
-                json={
-                    'system_instruction': {'parts': [{'text': instructions}]},
-                    'contents': contents,
-                    'generationConfig': generation_config,
-                },
-                timeout=(5, 35),
-            )
-            response.raise_for_status()
-            data = response.json()
-            candidates = data.get('candidates', [])
-            content = candidates[0].get('content', {}) if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict) else {}
-            parts = content.get('parts', []) if isinstance(content, dict) else []
-            text = '\n'.join(
-                p['text'] for p in parts
-                if isinstance(p, dict) and not p.get('thought') and isinstance(p.get('text'), str)
-            )
-            if not text.strip():
-                raise ValueError('Empty model response')
+            text = _gemini_generate(key, app.config.get('GEMINI_MODEL'), instructions, contents)
             return jsonify(text=text, mode='ai')
         except (requests.RequestException, ValueError, KeyError, TypeError):
             return jsonify(text=fallback, mode='guide', notice='AI is temporarily unavailable. This response is from the local guide.')
@@ -610,33 +617,13 @@ def create_app(test_config=None):
             'Never diagnose medical conditions or guarantee exact exposure reduction. '
             f'Context: {json.dumps({"aqi": aqi, "profile": profile})}'
         )
-        model = str(app.config.get('GEMINI_MODEL') or 'gemini-2.5-flash').strip()
-        if not re.fullmatch(r'[A-Za-z0-9._-]+', model):
-            model = 'gemini-2.5-flash'
-        generation_config = {'maxOutputTokens': 650}
-        if '2.5-flash' in model:
-            generation_config['thinkingConfig'] = {'thinkingBudget': 0}
-        else:
-            generation_config['maxOutputTokens'] = 2048
         try:
-            response = requests.post(
-                f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
-                headers={'x-goog-api-key': key, 'Content-Type': 'application/json'},
-                json={
-                    'system_instruction': {'parts': [{'text': instructions}]},
-                    'contents': [{'role': 'user', 'parts': [{'text': prompt}, {'inline_data': {'mime_type': mime_type, 'data': image_data}}]}],
-                    'generationConfig': generation_config,
-                },
-                timeout=(5, 35),
+            text = _gemini_generate(
+                key,
+                app.config.get('GEMINI_MODEL'),
+                instructions,
+                [{'role': 'user', 'parts': [{'text': prompt}, {'inline_data': {'mime_type': mime_type, 'data': image_data}}]}],
             )
-            response.raise_for_status()
-            data = response.json()
-            candidates = data.get('candidates', [])
-            content = candidates[0].get('content', {}) if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict) else {}
-            parts = content.get('parts', []) if isinstance(content, dict) else []
-            text = '\n'.join(p['text'] for p in parts if isinstance(p, dict) and not p.get('thought') and isinstance(p.get('text'), str))
-            if not text.strip():
-                raise ValueError('Empty vision response')
             return jsonify(text=text, mode='ai')
         except (requests.RequestException, ValueError, KeyError, TypeError):
             return jsonify(text=fallback_text, mode='guide', notice='Photo AI is temporarily unavailable; showing general safety guidance.')
