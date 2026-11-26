@@ -25,11 +25,15 @@ try {
  await page.getByLabel('One-way trip distance (km)').fill('25');
  await page.getByRole('button',{name:'Make it personal'}).click();
  assert.equal(await page.locator('.impact-stat>strong').textContent(),'1.20');
+ await page.getByRole('button',{name:'Open Breathe AI'}).click();
+ await page.locator('.ai-drawer').waitFor();
  await page.getByRole('button',{name:'Can my kids play outside today?'}).click();
  await page.locator('.chat-message.assistant').waitFor();
  assert.match(await page.locator('.chat-message.assistant').textContent(),/sample scenario|CAMS|model/i);
  await page.getByRole('button',{name:'Clear chat'}).click();
  assert.equal(await page.locator('.chat-message').count(),0);
+ await page.getByRole('button',{name:'Close AI assistant'}).click();
+ await page.getByRole('button',{name:'Open Breathe AI'}).waitFor();
  await page.getByRole('button',{name:'India NAQI'}).click();
  assert.match(await page.locator('.aqi-number').textContent(),/India NAQI/);
  await page.getByRole('button',{name:'US AQI'}).click();

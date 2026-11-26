@@ -135,3 +135,15 @@
 .mg-bar>span{display:block;height:100%;border-radius:4px}
 .mg-widget p{font-size:11.5px;line-height:1.5;opacity:.92}
 @media(max-width:700px){.hourly-explorer{padding:18px}.metric-graph-grid{grid-template-columns:1fr}}
+
+.ai-fab{position:fixed;right:24px;bottom:24px;z-index:60;display:inline-flex;align-items:center;gap:9px;padding:13px 18px;border-radius:999px;background:#285341;color:#eef4e5;font-size:14px;font-weight:600;box-shadow:0 12px 32px rgba(24,48,37,.28);border:1px solid #416d57}
+.ai-fab:hover{background:#34664f;transform:translateY(-2px)}
+.ai-fab-count{background:#dae6d1;color:#285341;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px}
+.ai-drawer-backdrop{position:fixed;inset:0;z-index:65;background:rgba(24,48,37,.28);backdrop-filter:blur(2px)}
+.ai-drawer{position:fixed;right:24px;bottom:24px;z-index:70;width:min(580px,calc(100vw - 32px));height:min(82vh,740px);display:flex;flex-direction:column;border-radius:16px;box-shadow:0 24px 72px rgba(20,40,28,.32)}
+.ai-drawer.wide{width:min(880px,calc(100vw - 32px));height:min(88vh,860px)}
+.ai-drawer .assistant-card{display:flex;flex-direction:column;height:100%;border-radius:16px}
+.ai-drawer .chat-body{flex:1;min-height:0;height:auto}
+.ai-drawer .assistant-heading .clear-chat-button+.clear-chat-button{margin-left:4px}
+@media(max-width:700px){.ai-fab{right:16px;bottom:16px;padding:12px 15px;font-size:13px}.ai-drawer,.ai-drawer.wide{right:10px;left:10px;bottom:10px;width:auto;height:min(86dvh,760px)}.drawer-expand-btn{display:none}.toast{bottom:76px}}
+@media print{.ai-fab,.ai-drawer,.ai-drawer-backdrop{display:none!important}}
