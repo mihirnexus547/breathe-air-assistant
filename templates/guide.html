@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Breathe · Attribute & Architecture Guide</title>
+  <link rel="icon" href="/static/favicon.svg">
+  <style>
+    :root{font-family:'DM Sans',system-ui,sans-serif;color:#283c33;background:#f7f9f6;--green:#285341;--border:#e0e7da}
+    *{box-sizing:border-box}body{margin:0;line-height:1.6}
+    .wrap{max-width:1100px;margin:0 auto;padding:32px 20px 56px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding-bottom:24px;border-bottom:1px solid var(--border);margin-bottom:28px}
+    .brand{font-size:32px;font-weight:800;color:var(--green);text-decoration:none;letter-spacing:-1px}
+    .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:8px;background:var(--green);color:#eef4e5;text-decoration:none;font-size:14px;font-weight:600}
+    h1{margin:0 0 8px;font-size:30px;letter-spacing:-.8px}
+    .lead{color:#5e6e5c;margin:0 0 28px;max-width:740px}
+    h2{margin:32px 0 14px;font-size:20px;color:#244b3b}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+    .card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px;display:grid;gap:8px}
+    .tag{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#6c825c}
+    .card h3{margin:0;font-size:16px}
+    .card p{margin:0;font-size:14px;color:#556654}
+    .meta{font-size:12px;color:#6f7f67;background:#f5f8f1;padding:8px 10px;border-radius:6px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a href="/" class="brand">breathe.</a>
+      <a href="/" class="btn">← Back to live dashboard</a>
+    </header>
+    <h1>Every Attribute &amp; Feature Explained</h1>
+    <p class="lead">Breathe combines modeled area forecasts, nearby physical monitors, household context, and transparent math. This page documents every single attribute displayed on the dashboard.</p>
+
+    <h2>1. Air Quality Scales &amp; Source Labels</h2>
+    <div class="grid">
+      <div class="card"><span class="tag">PRIMARY SCALE</span><h3>US AQI</h3><p>EPA 0–500 scale used consistently across all locations (Good 0–50, Moderate 51–100, USG 101–150, Unhealthy 151–200, Very unhealthy 201–300, Hazardous 301+).</p><div class="meta">Source: Open-Meteo / Copernicus CAMS</div></div>
+      <div class="card"><span class="tag">OPTIONAL TOGGLE</span><h3>India NAQI (Estimated PM Sub-Index)</h3><p>Computes India CPCB sub-index from current modeled PM2.5 and PM10 (Good ≤50, Satisfactory ≤100, Moderately polluted ≤200, Poor ≤300, Very poor ≤400, Severe &gt;400).</p><div class="meta">Note: Official CPCB NAQI uses 24h station averages.</div></div>
+      <div class="card"><span class="tag">HONESTY BADGE</span><h3>SAMPLE DAY vs MODEL ESTIMATE</h3><p>Distinguishes illustrative winter scenarios from live CAMS area estimates and failed fetches (`NO CURRENT DATA`).</p><div class="meta">Failed fetches preserve prior displayed values with an alert.</div></div>
+    </div>
+
+    <h2>2. Measured &amp; Modeled Pollutants (µg/m³)</h2>
+    <div class="grid">
+      <div class="card"><span class="tag">FINE PARTICLES</span><h3>PM2.5</h3><p>Particles ≤ 2.5 µm that penetrate deep into lungs. Key winter smog driver; lowered indoors by avoiding smoke and using HEPA filtration.</p></div>
+      <div class="card"><span class="tag">COARSE PARTICLES</span><h3>PM10 &amp; Dust</h3><p>Coarse particles ≤ 10 µm from road dust, soil, and construction. Elevated ratios trigger dust-focused sealing and damp-wiping tips.</p></div>
+      <div class="card"><span class="tag">TRAFFIC &amp; COMBUSTION</span><h3>NO₂ &amp; CO</h3><p>Nitrogen dioxide (tailpipe exhaust, unvented cooking) and carbon monoxide (incomplete combustion / biomass smoke indicator).</p></div>
+      <div class="card"><span class="tag">PHOTOCHEMICAL GAS</span><h3>O₃ (Ground-Level Ozone)</h3><p>Forms on sunny afternoons from traffic/industrial precursors. Particle filters do not remove all gases; never use ozone-generating cleaners.</p></div>
+      <div class="card"><span class="tag">DERIVED CLUE</span><h3>Today’s Mix Clue</h3><p>Classifies dominant area signal into Coarse Dust, Fine Combustion Smoke, Elevated Ozone, or Mixed Background based on pollutant ratios.</p></div>
+    </div>
+
+    <h2>3. Weather, Sensors &amp; Forecast Windows</h2>
+    <div class="grid">
+      <div class="card"><span class="tag">DISPERSION</span><h3>Wind Speed, Direction, Temp, Humidity &amp; Rain</h3><p>Calm winds (&lt; 8 km/h, `stagnant`) trap particles near ground level; stronger winds (≥ 16 km/h) or rain (`breezy`) help disperse them.</p><div class="meta">Source: Open-Meteo Weather Forecast API</div></div>
+      <div class="card"><span class="tag">TIMING</span><h3>Cleaner Forecast Window &amp; 3-Day Outlook</h3><p>Identifies the lowest-average 3-hour window in the next 24h and summarizes Morning (06–11h), Afternoon (12–17h), and Evening (18–22h) for 3 days with `.ics` export.</p></div>
+      <div class="card"><span class="tag">GROUND SENSOR</span><h3>Nearest OpenAQ Monitor</h3><p>Cross-checks the closest active physical PM2.5 monitor within 25 km (updated within 48h, excluding stale historical sensors) against the CAMS model.</p><div class="meta">Source: OpenAQ v3 (`OPENAQ_API_KEY`)</div></div>
+    </div>
+
+    <h2>4. Commute, Indoor Tools, AI &amp; Privacy</h2>
+    <div class="grid">
+      <div class="card"><span class="tag">SPATIAL</span><h3>Saved Places Map &amp; Home → School Route</h3><p>Compares saved pins side by side and samples origin, midpoint, and destination AQI to recommend the lowest-exposure departure hour.</p></div>
+      <div class="card"><span class="tag">INDOOR MATH</span><h3>HEPA CADR &amp; Filter Check Tracker</h3><p>Estimates suggested minimum CADR (`m³/h` &amp; `CFM`) for ~4.8 air changes/hour and shortens pre-filter check intervals from 30d to 21d after repeated high-AQI days.</p></div>
+      <div class="card"><span class="tag">CLIMATE MATH</span><h3>Illustrative CO₂ Avoided &amp; Ripple Simulator</h3><p>Uses `distance × (0.17 kg car − 0.05 kg transit)` per replaced one-way trip. Clearly separated from personal exposure or local AQI.</p></div>
+      <div class="card"><span class="tag">COMPANION</span><h3>Gemini 2.5 Flash (Text, Hindi, Voice &amp; Photo)</h3><p>Supports EN/हिन्दी, voice input/read-aloud, forecast/weather grounding, photo inspection of purifiers/masks, emergency bypass, and honest local guide fallback.</p><div class="meta">Preferences, saved places, pledges &amp; comfort diary stay in browser localStorage.</div></div>
+    </div>
+  </div>
+</body>
+</html>

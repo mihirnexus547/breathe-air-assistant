@@ -1,0 +1,16 @@
+{
+  "name": "Breathe — Urban Air Quality Assistant",
+  "short_name": "Breathe",
+  "description": "Everyday clean-air companion for household routines, indoor air, and lower-emission travel.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f9f6",
+  "theme_color": "#244f3e",
+  "icons": [
+    {
+      "src": "/static/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
